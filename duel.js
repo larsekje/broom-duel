@@ -42,6 +42,7 @@ function hear(list){const now=performance.now(),seen=new Set();
   r.name=clean(p.n)||'Rider';r.col=COLOURS[(p.k|0)%COLOURS.length]||COLOURS[0];r.score=clamp(p.w|0,0,999);
   if(!r.buf.length||s[0]>r.buf[r.buf.length-1].t||s[0]<r.buf[r.buf.length-1].t-2000){const d=now-s[0];   // late ones are thrown away
    if(r.buf.length&&s[0]<r.buf[r.buf.length-1].t-2000)r.buf.length=0,r.off=Infinity;r.off=Math.min(d,r.off+.4);r.jit=Math.max(r.jit*.985,Math.min(160,d-r.off));r.buf.push({t:s[0],p:s.slice(1,4),v:s.slice(4,7),a:s.slice(7,10),f:s[10]|0});if(r.buf.length>40)r.buf.shift();r.heard=now}
+  if(p.b)Bludgers.hear(id,p.b,E);
   for(const c of rows(p.c))if(num(c,7)&&c[0]>r.cast){r.cast=c[0];const d=c.slice(4,7),l=len(d);if(l>0&&l<2600)cast(c.slice(1,4),d,r.col,r.id,c[0])}
   for(const h of rows(p.h))if(num(h,1)&&h[0]>r.hits){r.hits=h[0];const w=h[1];if(w&&typeof w==='object')for(const [k,d] of Object.entries(w).slice(0,20)){if(k!==mine||!num(d,3))continue;if(able()&&shield<=0){const l=len(d)||1,was=riding();for(let i=bolts.length;i--;)if(bolts[i].by===id&&bolts[i].n===h[0])burst(bolts.splice(i,1)[0],false);if(B.knock(d.map(v=>v/l))){explode([B.world&&last?last.eye[0]:0,last?.eye[1]||0,last?.eye[2]||0].map((v,i)=>v-d[i]/l*5),r.col,true);tell(was?`${r.name} blew you off the broom`:`${r.name} blew you up`)}}}}}
  for(const [id,r] of riders)if(!seen.has(id)){tell(`${r.name} has left`);r.label?.remove();riders.delete(id)}
@@ -73,6 +74,7 @@ function stone(a,b){let best=2;face=null;wet=false;const d=b.map((v,i)=>v-a[i]),
 function fly(dt){for(let i=bolts.length;i--;){const q=bolts[i];q.t+=dt;const from=q.p,to=q.p.map((v,k)=>v+q.v[k]*dt);let at=stone(from,to),who=null,N=face,W=wet;sparks.push({p:from,v:[0,0,0],t:0,l:.34,s:.42,c:q.col.map((v,k)=>v*1.5+[1.6,.6,.12][k]),beam:q.v.map(v=>v*dt)});
   if(!q.by)for(const r of riders.values()){if(!r.p||!target(r))continue;const low=r.f===2?2.4:0,a=from.map((v,k)=>v-r.was[k]+(k===2?low:0)),b=to.map((v,k)=>v-r.p[k]+(k===2?low:0)),d=b.map((v,k)=>v-a[k]),t=clamp(-dot(a,d)/(dot(d,d)||1),0,1);if(len(a.map((v,k)=>v+d[k]*t))<TUNE.hit&&(at===null||t<at)){at=t;who=r;N=null;W=false}}
   else if(last){const d=Math.hypot(...to.map((v,k)=>v-last.eye[k]));if(d<18&&q.near>=18&&riding()){B.play('pass0',.9)||B.world.whoosh(1,0);S.jolt=Math.max(S.jolt,.25*Math.min(1,B.power()))}q.near=Math.min(q.near,d)}
+  {const t=Bludgers.meets(from,to);if(t!==null&&(at===null||t<at)){at=t;N=null;W=false;if(!q.by)tell('You blasted a Bludger')}}
   if(at!==null){q.p=from.map((v,k)=>v+(to[k]-v)*at);q.N=N;q.wet=W;if(sparks.length)sparks[sparks.length-1].beam=q.v.map(v=>v*dt*at);bolts.splice(i,1);burst(q,true);continue}q.p=to;if(q.t>TUNE.life){bolts.splice(i,1);burst(q,true)}}}
 const target=r=>r.f<3&&!r.lost&&!(clock-r.struck<1);   // someone you have just hit does not count twice
 // the explosion. Mine decides who is thrown off; everybody sees and hears it, and feels it when it is near
@@ -81,7 +83,7 @@ function burst(q,real){explode(q.p,q.col,false,q.N,q.wet,!q.by);if(q.by||!real)r
  if(last&&able()&&shield<=0&&q.t>.05){const on=riding();const d=last.eye.map((v,k)=>v-q.p[k]),l=len(d);if(l<TUNE.blast*.8&&B.knock(d.map(v=>v/(l||1))))tell(on?'Your own Bombarda blew you off':'Your own Bombarda blew you up')}}
 const puffs=[],chunks=[],marks=[];let ripple=null;const any=()=>{const g=Math.random()*6.283,z=rnd(1,-1),h=Math.sqrt(1-z*z);return[Math.cos(g)*h,Math.sin(g)*h,z]};
 const puff=(k,p,v,t,l,a,b)=>{if(puffs.length<340)puffs.push({k,p,v,t:-t,l,a,b,q:Math.random(),w:rnd(.7,-.7),g:Math.random()*6.283})}; // kind 0 fire, 1 smoke, 2 the shock wave; a and b: size at the start and the end
-function explode(p,col,me,N,wet,own){const far=last?Math.hypot(...p.map((v,i)=>v-last.eye[i])):0,n=N||[0,0,.35],at=p.map((v,i)=>v+n[i]*3),pow=B.power();
+function explode(p,col,me,N,wet,own){Bludgers.blast(p);const far=last?Math.hypot(...p.map((v,i)=>v-last.eye[i])):0,n=N||[0,0,.35],at=p.map((v,i)=>v+n[i]*3),pow=B.power();
  for(let i=0;i<60;i++){const d=any(),k=N?Math.min(0,dot(d,N)):0,v=rnd(150,25);sparks.push({p:p.slice(),v:d.map((q,j)=>(q-2*k*n[j]+n[j]*.5)*v),t:0,l:rnd(1.5,.4),s:rnd(.30,.10),c:i%4?[3.8,1.35,.25]:col.map(q=>q*3.4)})}
  sparks.push({p:at,v:[0,0,0],t:0,l:.16,s:34,c:[5,3.2,1.7],flash:1},{p:at,v:[0,0,0],t:0,l:.75,s:30,c:[.95,.30,.06],flash:1},{p:at,v:[0,0,0],t:0,l:.4,s:40,c:col.map(q=>q*.45),ring:1});
  puff(2,at.slice(),[0,0,0],0,.36,5,72);
@@ -128,10 +130,13 @@ function bang(what,g,echo=.2){if(g<.04)return;const m=B.mix();if(!m)return;const
  else{B.play('boom',1.15*g,.78);tone(m,120,21,1.7*g,0,1.1);tone(m,58,30,1.1*g,.03,1.5);burstOf(m,'highpass',3000,1200,.6,5*g*g,0,.07,3);burstOf(m,'lowpass',1700,60,.6,5*g,0,1.3,1);burstOf(m,'bandpass',2400,240,.7,3.4*g,.004,.5,2);burstOf(m,'lowpass',620,70,.5,1.6*g,echo,1.6,.8,rnd(.7,-.7));burstOf(m,'lowpass',380,60,.5,.9*g,echo*2.3,1.9,.7,rnd(.7,-.7));
   for(let i=0;i<16;i++)burstOf(m,'bandpass',rnd(3600,1100),900,5,rnd(1.9,.3)*g,.25+Math.random()*1.5,.045,4,rnd(.9,-.9))}}
 
+// ---- what the Bludgers need to know
+const E={riders,get mine(){return mine},get shield(){return shield},get riding(){return riding()},get eye(){const W=B.world.W;return[W.x,W.y,W.h+B.world.eye]},get v(){const W=B.world.W;return[W.vx,W.vy,W.vz]},get yaw(){return B.world.cam.yaw},stone:(a,b)=>({t:stone(a,b),face}),chips:(p,N)=>{B.spray(p,N,[0,0,2],1,14,34,.07,1.4);B.spray(p,N,[0,0,0],0,4,12,1.4,1.2);for(let i=0;i<14;i++)sparks.push({p:p.slice(),v:N.map(v=>v*rnd(40,8)+rnd(32,-32)),t:0,l:rnd(.6,.2),s:rnd(.16,.06),c:[3.4,1.3,.3]})},tell,hurt(){sentAt=0},last:null};
+
 // ---- each picture
 function tick(dt){if(dt<=0)return;const now=performance.now(),O=B.world;clock+=dt;if(!O)return;for(const r of riders.values())place(r,now,dt);if(!O.started())return;
- gap=Math.max(0,gap-dt);if(wait>0&&(wait-=dt)<=0){wait=0;left=TUNE.burst}if(S.dead||S.down||B.fall&&B.fall.why!=='jump')hurt=true;shield=Math.max(0,shield-dt);if(hurt&&riding()){hurt=false;shield=TUNE.shield}fly(dt);let n=0;for(const s of sparks){s.t+=dt;if(s.t>=s.l)continue;const k=Math.exp(-dt*2.2);s.v=s.v.map(v=>v*k);if(!s.ring&&!s.flash)s.v[2]-=34*dt;s.p=s.p.map((v,i)=>v+s.v[i]*dt);sparks[n++]=s}sparks.length=n;burning(dt);
- if(now-sentAt>=TUNE.send&&link){sentAt=now;const W=O.W,c=O.cam,r=v=>+v.toFixed(2),f=!B.active()?2:S.dead||S.down?3:B.fall?1:shield>0?4:0,e=[W.x,W.y,W.h+O.eye];link.send({n:name,k:colour,w:score,s:[Math.round(now),...e.map(r),r(W.vx+B.gale[0]),r(W.vy+B.gale[1]),r(W.vz+B.gale[2]),r(c.yaw),r(c.pitch),r(S.flip+S.roll+S.corner*.8+S.tw[2]*.9+(B.fall?B.fall.roll:0)),f],c:shots,h:struck})}
+ gap=Math.max(0,gap-dt);if(wait>0&&(wait-=dt)<=0){wait=0;left=TUNE.burst}if(S.dead||S.down||B.fall&&B.fall.why!=='jump')hurt=true;shield=Math.max(0,shield-dt);if(hurt&&riding()){hurt=false;shield=TUNE.shield}fly(dt);Bludgers.tick(dt,E);let n=0;for(const s of sparks){s.t+=dt;if(s.t>=s.l)continue;const k=Math.exp(-dt*2.2);s.v=s.v.map(v=>v*k);if(!s.ring&&!s.flash)s.v[2]-=34*dt;s.p=s.p.map((v,i)=>v+s.v[i]*dt);sparks[n++]=s}sparks.length=n;burning(dt);
+ if(now-sentAt>=TUNE.send&&link){sentAt=now;const W=O.W,c=O.cam,r=v=>+v.toFixed(2),f=!B.active()?2:S.dead||S.down?3:B.fall?1:shield>0?4:0,e=[W.x,W.y,W.h+O.eye];link.send({n:name,k:colour,w:score,s:[Math.round(now),...e.map(r),r(W.vx+B.gale[0]),r(W.vy+B.gale[1]),r(W.vz+B.gale[2]),r(c.yaw),r(c.pitch),r(S.flip+S.roll+S.corner*.8+S.tw[2]*.9+(B.fall?B.fall.roll:0)),f],c:shots,h:struck,...(Bludgers.state?{b:Bludgers.state}:{})})}
  $('dot').classList.toggle('wait',left<=0);$('dot').classList.toggle('back',wait>0);for(let i=0;i<3;i++)$('pips').children[i].classList.toggle('used',i>=left);$('charge').style.transform=`scaleX(${(1-wait/TUNE.wait).toFixed(3)})`;if(clock%1<dt)board()}
 
 // ---- the riders: the same broom, gloves and sleeves as yours, ridden by one of four people from rider.js
@@ -144,12 +149,13 @@ function draw(gl,T,use,VP,eye,b,air,light){last={eye:eye.slice(),b};const starte
    if(r.f===4)glow(r.p.map((v,i)=>v-U[i]*.8),4.4,r.col,.28+.12*s(clock*7),[0,0,0],1)}
   const tr=r.trail;if(!foot)for(let i=1;i<tr.length;i++){const k=1-(clock-tr[i].t)/1.5;if(k<=0)continue;const z=tr[i].hot,cc=r.col.map((v,j)=>(v*(1-z)+[1.8,.55,.08][j]*z)*(1+z));glow(tr[i-1].p.map((v,j)=>v-(j===2?1.4:0)),(.13+far*.0011)*(1+z*2.2)*(.4+.6*k),cc,.62*k*k,tr[i].p.map((v,j)=>v-tr[i-1].p[j]))}
   mark(r,VP,far,w,h,started)}
+ Bludgers.draw(gl,T,use,[air,light,{VP,eye}],{eye,mine},(b,far)=>mark(b,VP,far,w,h,started));
  for(const q of bolts){const l=len(q.v),d=q.v.map(v=>v/l),f=Math.hypot(...q.p.map((v,i)=>v-eye[i])),z=.85+f*.003;glow(q.p,z,[6,3.4,1.5],1);glow(q.p,z*3.2,q.col.map((v,i)=>v*1.1+[.7,.25,.04][i]),.6);glow(q.p,z*.6,[3.4,1.2,.25],.9,d.map(v=>-v*Math.min(60,l*q.t)));for(let i=0;i<4;i++)sparkle(q.p,d)}
  for(const q of sparks){const k=1-q.t/q.l;if(q.beam)glow(q.p,q.s*(.35+.65*k),q.c,k*k,q.beam);else if(q.ring)glow(q.p,q.s*(1-k*k),q.c,k,[0,0,0],1);else if(q.flash)glow(q.p,q.s*(.45+.55*(1-k)),q.c,k*k);else glow(q.p,q.s,q.c,k,q.v.map(v=>-v*.03))}}
 function sparkle(p,d){if(Math.random()<.35&&sparks.length<420)sparks.push({p:p.slice(),v:[rnd(9,-9)-d[0]*20,rnd(9,-9)-d[1]*20,rnd(9,-9)-d[2]*20],t:0,l:rnd(.5,.2),s:rnd(.2,.08),c:[3,1.1,.25]})}
 // name and distance over each rider; at the edge of the picture when they are outside it
 function mark(r,VP,far,w,h,on){let e=r.label;if(!e){e=r.label=document.createElement('div');e.className='rider';e.append(document.createElement('b'),document.createElement('span'));document.body.append(e)}
- const p=[r.p[0],r.p[1],r.p[2]+2.2],q=[0,1,3].map(i=>VP[i]*p[0]+VP[i+4]*p[1]+VP[i+8]*p[2]+VP[i+12]);let x=q[0]/Math.abs(q[2]||1e-3),y=q[1]/Math.abs(q[2]||1e-3),out=q[2]<0||Math.abs(x)>.96||Math.abs(y)>.92;if(out){const m=Math.max(Math.abs(x)/.95,Math.abs(y)/.88,1e-3);x/=m;y/=m}
+ const p=[r.p[0],r.p[1],r.p[2]+(r.spin===undefined?2.2:1)],q=[0,1,3].map(i=>VP[i]*p[0]+VP[i+4]*p[1]+VP[i+8]*p[2]+VP[i+12]);let x=q[0]/Math.abs(q[2]||1e-3),y=q[1]/Math.abs(q[2]||1e-3),out=q[2]<0||Math.abs(x)>.96||Math.abs(y)>.92;if(out){const m=Math.max(Math.abs(x)/.95,Math.abs(y)/.88,1e-3);x/=m;y/=m}
  e.hidden=!on||r.lost;e.classList.toggle('out',out);e.style.color=css(r.col);e.style.transform=`translate(${((x*.5+.5)*w).toFixed(1)}px,${((.5-y*.5)*h).toFixed(1)}px) translate(-50%,${out?'-50%':'-100%'})`;const a=r.name+(r.f===1?' is falling':r.f===3?' is down':'');if(e.firstChild.textContent!==a)e.firstChild.textContent=a;const t=Math.round(far*.3048)+' m';if(e.lastChild.textContent!==t)e.lastChild.textContent=t}
 
 addEventListener('mousedown',e=>{if(e.button===0&&document.pointerLockElement)fire()});
@@ -157,5 +163,5 @@ $('name').value=name;$('name').addEventListener('input',()=>{name=clean($('name'
 colour=Math.floor(Math.random()*COLOURS.length);
 // two riders with the same colour: the one whose name in the link sorts last takes a free one
 setInterval(()=>{const used=[...riders.values()];if(used.some(r=>r.col===COLOURS[colour]&&r.id<mine)){const i=COLOURS.findIndex(c=>!used.some(r=>r.col===c));if(i>=0){colour=i;board()}}},700);
-window.Duel={COLOURS,probe:(p,d)=>{const t=stone(p,p.map((v,i)=>v+d[i]*300));return t===null?0:t*300},smoke,wave,burns,explode,shaders:prog=>({blast:prog(KV,KF),...Riders.shaders(prog)}),tick,draw,fire,TUNE,riders,bolts,get me(){return{mine,score,shield,wait,left,colour,status}},set shield(v){shield=v}};board();connect();
+window.Duel={COLOURS,probe:(p,d)=>{const t=stone(p,p.map((v,i)=>v+d[i]*300));return t===null?0:t*300},smoke,wave,burns,explode,shaders:prog=>({blast:prog(KV,KF),...Riders.shaders(prog),...Bludgers.shaders(prog)}),tick,draw,fire,TUNE,riders,bolts,get me(){return{mine,score,shield,wait,left,colour,status}},set shield(v){shield=v}};board();connect();
 }
