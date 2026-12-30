@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Broom duel</title>
+<meta name="claude:search" content="A flying game for several people at once. Everyone who has the page open rides a broom around the same moonlit castle, sees the others live with name and distance, and casts Bombarda, an exploding spell that knocks riders off. First-person WebGL scene for a computer with mouse and keyboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<style>@font-face{font-family:"IM Fell English";src:url(title.woff2)}@font-face{font-family:"Hanken Grotesk";src:url(text.woff2);font-weight:100 900}#bar{display:none!important}</style><style>#duel{position:fixed;right:16px;top:16px;text-align:right;text-shadow:0 1px 4px #000;pointer-events:none;max-width:260px}#riders{list-style:none;margin:0;padding:0}#riders li{display:flex;justify-content:flex-end;align-items:center;gap:8px;line-height:1.7}#riders i{width:10px;height:10px;border-radius:50%}#riders b{min-width:1.4em;font-weight:600;font-variant-numeric:tabular-nums}#link{margin:4px 0 0;font-size:14px;opacity:.85}
+.rider{position:fixed;left:0;top:0;pointer-events:none;text-align:center;font-size:15px;line-height:1.15;text-shadow:0 1px 4px #000,0 0 2px #000;white-space:nowrap}.rider span{display:block;font-size:13px;opacity:.8}.rider.out{opacity:.75}
+#dot{width:6px;height:6px;margin:-3px;opacity:.85;box-shadow:0 0 0 1px rgb(0 0 0/.35)}#dot.wait{background:#f0a050;opacity:.6}#dot>i{position:absolute;left:-17px;top:24px;width:40px;height:3px;background:rgb(255 255 255/.2);opacity:0}#dot.back>i{opacity:1}#pips{position:absolute;left:-14px;top:12px;width:34px;display:flex;justify-content:space-between}#pips s{width:7px;height:7px;border-radius:50%;background:#ffb45c;box-shadow:0 0 0 1px rgb(0 0 0/.4)}#pips s.used{background:rgb(255 255 255/.22)}#charge{display:block;height:100%;background:#f0c070;transform-origin:0 50%}
+#who{display:flex;align-items:center;gap:12px;margin:0 0 16px!important}#name{font:inherit;color:inherit;background:rgb(24 20 15/.78);border:1px solid rgb(243 234 216/.4);border-radius:6px;min-height:44px;padding:0 12px;width:200px}</style></head><body>
+<canvas id="cv" tabindex="0" aria-label="View of the castle"></canvas>
+<div id="dot" hidden><i><i id="charge"></i></i><div id="pips"><s></s><s></s><s></s></div></div><section id="duel" aria-label="Riders"><ul id="riders"></ul><p id="link" role="status"></p></section>
+<section id="title"><h1>Broom duel</h1>
+ <div id="wait"><progress id="loadP" max="1" value="0" aria-label="Loading"></progress><p id="loadT">Loading the castle</p></div>
+ <div id="go" hidden><p id="who"><label for="name">Your name</label><input id="name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Rider"></p><button id="enter">Start flying</button>
+ <p>Everyone who opens this page flies in the same sky. You need a computer with a mouse and keyboard. Fly close to the walls to build up speed, but a hard crash kills you.</p>
+ <p><b>Mouse</b> steer <b>W</b> fly <b>S</b> brake and back <b>A D</b> sideways <b>Q E</b> roll <b>Click</b> cast Bombarda, up to three in a row <b>Space</b> jump off, and again to call the broom back <b>H</b> hide the controls <b>Esc</b> free the mouse</p>
+ <p>The riders are connected directly to each other, so the others could find out your internet address.</p></div>
+</section>
+<p id="tip" role="status"></p>
+<div id="died" role="status" hidden><b>You died</b><span id="how"></span><small>Space to fly again</small></div>
+<nav id="bar" hidden aria-label="Controls">
+ <div id="moods" role="group" aria-label="Time of day"></div>
+ <select id="place" aria-label="Go to a place"><option value="">Go to a place</option></select>
+ <button id="fly" aria-pressed="false">Fly</button><button id="tex" aria-pressed="true">Textures</button><button id="people" aria-pressed="true">People</button><button id="sound" aria-pressed="false">Sound</button>
+ <label>Quality <select id="qual"><option value="auto">Automatic</option><option value="1">Low</option><option value="2">Medium</option><option value="3">High</option></select></label><span id="fps"></span>
+</nav>
+<aside id="broom" hidden aria-label="Broom"><button id="mode" aria-pressed="true"><b>B</b> <span id="kind">Broom</span></button><output id="speed"></output><div id="gain" hidden aria-hidden="true"><i></i></div>
+ <div id="parts"><div id="list"></div><label>Strength of the effects <input id="power" type="range" min="0" max="150" step="10" value="100"></label></div></aside>
+<div id="stick" hidden></div>
+<script src="shaders.js"></script><script src="rig.js"></script><script src="sounds.js"></script><script src="broom.js"></script><script src="peerjs.min.js"></script><script src="duel.js"></script><script src="walk.js"></script>
+</body></html>
