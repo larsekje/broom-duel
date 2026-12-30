@@ -5,12 +5,14 @@ const $=i=>document.getElementById(i),B=window.Broom,S=B.S,KMH=1.09728,dot=(a,b)
 const TUNE={speed:1500,  // how fast a Bombarda flies away from you, ft/s, on top of your own speed
  life:.9,wait:3,burst:3,gap:.11, // how long it lives; three quick ones, and all are back this many seconds after the first; least time between two
  hit:4.5,                 // how near the bolt must pass a rider to go off, feet
- blast:13,shove:42,feel:190,     // the explosion: inside the first you are thrown off, inside the second you are only shaken, and the picture still trembles out to the third
+ blast:13,shove:95,feel:190,     // the explosion: inside the first you are thrown off, inside the second the wave throws you off course, and the picture still trembles out to the third
+ self:.6,               // how much of that you feel from your own spell
  shield:3,              // seconds nobody can hit you after you are back on the broom
  most:12,send:33};      // riders drawn at most, milliseconds between messages
 const COLOURS=[[1,.42,.16],[.25,.75,1],[.45,1,.35],[1,.35,.85],[1,.85,.25],[.62,.5,1],[.3,1,.85],[1,.3,.3]];
-const riders=new Map(),bolts=[],sparks=[];let link=null,mine='',colour=0,name='',wait=0,shield=2,shots=[],struck=[],left=3,gap=0,turn=0,score=0,sentAt=0,last=null,wasDown=false,clock=0,shake=0,shown='',status='Looking for other riders';
+const riders=new Map(),bolts=[],sparks=[];let link=null,mine='',colour=0,name='',wait=0,shield=2,shots=[],struck=[],left=3,gap=0,turn=0,score=0,sentAt=0,last=null,hurt=false,clock=0,shake=0,shown='',status='Looking for other riders';
 try{name=(localStorage.getItem('broomduel-name')||'').slice(0,16)}catch{}
+const able=()=>!!B.world?.started()&&!S.dead&&!S.down;   // on the broom, falling or on foot: you can cast, and be hit
 const riding=()=>B.active()&&!B.fall&&!S.dead&&!S.down;
 
 // ---- the link. On the web page it is the room; when testing on one computer it is a channel between tabs
@@ -41,7 +43,7 @@ function hear(list){const now=performance.now(),seen=new Set();
   if(!r.buf.length||s[0]>r.buf[r.buf.length-1].t||s[0]<r.buf[r.buf.length-1].t-2000){const d=now-s[0];   // late ones are thrown away
    if(r.buf.length&&s[0]<r.buf[r.buf.length-1].t-2000)r.buf.length=0,r.off=Infinity;r.off=Math.min(d,r.off+.4);r.jit=Math.max(r.jit*.985,Math.min(160,d-r.off));r.buf.push({t:s[0],p:s.slice(1,4),v:s.slice(4,7),a:s.slice(7,10),f:s[10]|0});if(r.buf.length>40)r.buf.shift();r.heard=now}
   for(const c of rows(p.c))if(num(c,7)&&c[0]>r.cast){r.cast=c[0];const d=c.slice(4,7),l=len(d);if(l>0&&l<2600)cast(c.slice(1,4),d,r.col,r.id,c[0])}
-  for(const h of rows(p.h))if(num(h,1)&&h[0]>r.hits){r.hits=h[0];const w=h[1];if(w&&typeof w==='object')for(const [k,d] of Object.entries(w).slice(0,20)){if(k!==mine||!num(d,3))continue;if(riding()&&shield<=0){const l=len(d)||1;for(let i=bolts.length;i--;)if(bolts[i].by===id&&bolts[i].n===h[0])burst(bolts.splice(i,1)[0],false);if(B.knock(d.map(v=>v/l))){explode([B.world&&last?last.eye[0]:0,last?.eye[1]||0,last?.eye[2]||0].map((v,i)=>v-d[i]/l*5),r.col,true);tell(`${r.name} blew you off the broom`)}}}}}
+  for(const h of rows(p.h))if(num(h,1)&&h[0]>r.hits){r.hits=h[0];const w=h[1];if(w&&typeof w==='object')for(const [k,d] of Object.entries(w).slice(0,20)){if(k!==mine||!num(d,3))continue;if(able()&&shield<=0){const l=len(d)||1,was=riding();for(let i=bolts.length;i--;)if(bolts[i].by===id&&bolts[i].n===h[0])burst(bolts.splice(i,1)[0],false);if(B.knock(d.map(v=>v/l))){explode([B.world&&last?last.eye[0]:0,last?.eye[1]||0,last?.eye[2]||0].map((v,i)=>v-d[i]/l*5),r.col,true);tell(was?`${r.name} blew you off the broom`:`${r.name} blew you up`)}}}}}
  for(const [id,r] of riders)if(!seen.has(id)){tell(`${r.name} has left`);r.label?.remove();riders.delete(id)}
  board()}
 // the last three casts and hits travel together, so that a quick burst cannot get lost between two messages
@@ -62,24 +64,24 @@ function place(r,now,dt){const b=r.buf;if(!b.length)return;const t=now-r.off-cla
 
 // ---- Bombarda
 function cast(p,d,col,by,n,sound=true){bolts.push({p:p.slice(),v:d.slice(),t:0,col,by,n,near:999});const far=last?Math.hypot(...p.map((v,i)=>v-last.eye[i])):0;sparks.push({p:p.slice(),v:[0,0,0],t:0,l:.13,s:by?3:1.1,c:col.map((v,i)=>v*1.6+[2,.9,.3][i]),flash:1});if(sound)bang('cast',by?1/(1+far/110):1)}
-function fire(){if(left<=0||gap>0||!riding()||!last)return;if(left===TUNE.burst)wait=TUNE.wait;left--;gap=TUNE.gap;shield=Math.min(shield,0);const d=last.b.f,W=B.world.W,v=d.map((q,i)=>q*TUNE.speed+[W.vx,W.vy,W.vz][i]),p=last.eye.map((q,i)=>q+d[i]*5-last.b.u[i]*.9+last.b.r[i]*.5);turn++;shots=[...shots,[turn,...p,...v].map(q=>+q.toFixed(2))].slice(-3);cast(p,v,COLOURS[colour],'',turn);
+function fire(){if(left<=0||gap>0||!able()||!last)return;if(left===TUNE.burst)wait=TUNE.wait;left--;gap=TUNE.gap;shield=Math.min(shield,0);const d=last.b.f,W=B.world.W,v=d.map((q,i)=>q*TUNE.speed+[W.vx,W.vy,W.vz][i]),p=last.eye.map((q,i)=>q+d[i]*5-last.b.u[i]*.9+last.b.r[i]*.5);turn++;shots=[...shots,[turn,...p,...v].map(q=>+q.toFixed(2))].slice(-3);cast(p,v,COLOURS[colour],'',turn);
  S.kv=S.kv.map((q,i)=>q-d[i]*3.5*Math.min(1,B.power()));sentAt=0}
 let face=null,wet=false; // the face of the stone that was hit last, and whether it was the lake
 // does the way from a to b go through stone? Gives how far along, 0 to 1
 function stone(a,b){let best=2;face=null;wet=false;const d=b.map((v,i)=>v-a[i]),m=a.map((v,i)=>(v+b[i])/2),R=Math.hypot(d[0],d[1])/2+.5;B.world.near(m[0],m[1],R,Math.min(a[2],b[2])-.5,Math.max(a[2],b[2])+.5,q=>{const e=[q[3]-q[0],q[4]-q[1],q[5]-q[2]],g=[q[6]-q[0],q[7]-q[1],q[8]-q[2]],h=[d[1]*g[2]-d[2]*g[1],d[2]*g[0]-d[0]*g[2],d[0]*g[1]-d[1]*g[0]],x=dot(e,h);if(Math.abs(x)<1e-7)return;const s=[a[0]-q[0],a[1]-q[1],a[2]-q[2]],u=dot(s,h)/x;if(u<0||u>1)return;const c=[s[1]*e[2]-s[2]*e[1],s[2]*e[0]-s[0]*e[2],s[0]*e[1]-s[1]*e[0]],v=dot(d,c)/x;if(v<0||u+v>1)return;const t=dot(g,c)/x;if(t>=0&&t<=1&&t<best){best=t;const n=[e[1]*g[2]-e[2]*g[1],e[2]*g[0]-e[0]*g[2],e[0]*g[1]-e[1]*g[0]],l=(len(n)||1)*(dot(n,d)>0?-1:1);face=n.map(v=>v/l)}});
  const L=B.world.lake();if(b[2]<L&&a[2]>L){const t=(a[2]-L)/(a[2]-b[2]);if(t<best){best=t;face=[0,0,1];wet=true}}return best<=1?best:null}
 function fly(dt){for(let i=bolts.length;i--;){const q=bolts[i];q.t+=dt;const from=q.p,to=q.p.map((v,k)=>v+q.v[k]*dt);let at=stone(from,to),who=null,N=face,W=wet;sparks.push({p:from,v:[0,0,0],t:0,l:.34,s:.42,c:q.col.map((v,k)=>v*1.5+[1.6,.6,.12][k]),beam:q.v.map(v=>v*dt)});
-  if(!q.by)for(const r of riders.values()){if(!r.p||!target(r))continue;const a=from.map((v,k)=>v-r.was[k]),b=to.map((v,k)=>v-r.p[k]),d=b.map((v,k)=>v-a[k]),t=clamp(-dot(a,d)/(dot(d,d)||1),0,1);if(len(a.map((v,k)=>v+d[k]*t))<TUNE.hit&&(at===null||t<at)){at=t;who=r;N=null;W=false}}
+  if(!q.by)for(const r of riders.values()){if(!r.p||!target(r))continue;const low=r.f===2?2.4:0,a=from.map((v,k)=>v-r.was[k]+(k===2?low:0)),b=to.map((v,k)=>v-r.p[k]+(k===2?low:0)),d=b.map((v,k)=>v-a[k]),t=clamp(-dot(a,d)/(dot(d,d)||1),0,1);if(len(a.map((v,k)=>v+d[k]*t))<TUNE.hit&&(at===null||t<at)){at=t;who=r;N=null;W=false}}
   else if(last){const d=Math.hypot(...to.map((v,k)=>v-last.eye[k]));if(d<18&&q.near>=18&&riding()){B.play('pass0',.9)||B.world.whoosh(1,0);S.jolt=Math.max(S.jolt,.25*Math.min(1,B.power()))}q.near=Math.min(q.near,d)}
   if(at!==null){q.p=from.map((v,k)=>v+(to[k]-v)*at);q.N=N;q.wet=W;if(sparks.length)sparks[sparks.length-1].beam=q.v.map(v=>v*dt*at);bolts.splice(i,1);burst(q,true);continue}q.p=to;if(q.t>TUNE.life){bolts.splice(i,1);burst(q,true)}}}
-const target=r=>r.f===0&&!r.lost&&!(clock-r.struck<1);   // someone you have just hit does not count twice
+const target=r=>r.f<3&&!r.lost&&!(clock-r.struck<1);   // someone you have just hit does not count twice
 // the explosion. Mine decides who is thrown off; everybody sees and hears it, and feels it when it is near
-function burst(q,real){explode(q.p,q.col,false,q.N,q.wet);if(q.by||!real)return;const out={};let n=0;for(const r of riders.values()){if(!r.p||!target(r))continue;const d=r.p.map((v,k)=>v-q.p[k]),l=len(d);if(l<TUNE.blast&&(l<TUNE.hit+1||stone(q.p.map((v,k)=>v+(r.p[k]-v)*Math.min(.3,1.5/l)),r.p)===null)){out[r.id]=(l>.5?d.map((v,k)=>v/l+q.v[k]/2200):q.v.map(v=>v/len(q.v))).map(v=>+v.toFixed(2));r.struck=clock;n++;tell(`You blew ${r.name} off the broom`)}}
+function burst(q,real){explode(q.p,q.col,false,q.N,q.wet,!q.by);if(q.by||!real)return;const out={};let n=0;for(const r of riders.values()){if(!r.p||!target(r))continue;const d=r.p.map((v,k)=>v-q.p[k]),l=len(d);if(l<TUNE.blast&&(l<TUNE.hit+1||stone(q.p.map((v,k)=>v+(r.p[k]-v)*Math.min(.3,1.5/l)),r.p)===null)){out[r.id]=(l>.5?d.map((v,k)=>v/l+q.v[k]/2200):q.v.map(v=>v/len(q.v))).map(v=>+v.toFixed(2));r.struck=clock;n++;tell(r.f===0?`You blew ${r.name} off the broom`:`You blew ${r.name} up`)}}
  if(n){score+=n;struck=[...struck,[q.n,out]].slice(-3);sentAt=0;bang('hit',.7);board()}
- if(last&&riding()&&shield<=0&&q.t>.05){const d=last.eye.map((v,k)=>v-q.p[k]),l=len(d);if(l<TUNE.blast*.8&&B.knock(d.map(v=>v/(l||1))))tell('Your own Bombarda blew you off')}}
+ if(last&&able()&&shield<=0&&q.t>.05){const on=riding();const d=last.eye.map((v,k)=>v-q.p[k]),l=len(d);if(l<TUNE.blast*.8&&B.knock(d.map(v=>v/(l||1))))tell(on?'Your own Bombarda blew you off':'Your own Bombarda blew you up')}}
 const puffs=[],chunks=[],marks=[];let ripple=null;const any=()=>{const g=Math.random()*6.283,z=rnd(1,-1),h=Math.sqrt(1-z*z);return[Math.cos(g)*h,Math.sin(g)*h,z]};
 const puff=(k,p,v,t,l,a,b)=>{if(puffs.length<340)puffs.push({k,p,v,t:-t,l,a,b,q:Math.random(),w:rnd(.7,-.7),g:Math.random()*6.283})}; // kind 0 fire, 1 smoke, 2 the shock wave; a and b: size at the start and the end
-function explode(p,col,me,N,wet){const far=last?Math.hypot(...p.map((v,i)=>v-last.eye[i])):0,n=N||[0,0,.35],at=p.map((v,i)=>v+n[i]*3),pow=B.power();
+function explode(p,col,me,N,wet,own){const far=last?Math.hypot(...p.map((v,i)=>v-last.eye[i])):0,n=N||[0,0,.35],at=p.map((v,i)=>v+n[i]*3),pow=B.power();
  for(let i=0;i<60;i++){const d=any(),k=N?Math.min(0,dot(d,N)):0,v=rnd(150,25);sparks.push({p:p.slice(),v:d.map((q,j)=>(q-2*k*n[j]+n[j]*.5)*v),t:0,l:rnd(1.5,.4),s:rnd(.30,.10),c:i%4?[3.8,1.35,.25]:col.map(q=>q*3.4)})}
  sparks.push({p:at,v:[0,0,0],t:0,l:.16,s:34,c:[5,3.2,1.7],flash:1},{p:at,v:[0,0,0],t:0,l:.75,s:30,c:[.95,.30,.06],flash:1},{p:at,v:[0,0,0],t:0,l:.4,s:40,c:col.map(q=>q*.45),ring:1});
  puff(2,at.slice(),[0,0,0],0,.36,5,72);
@@ -92,7 +94,7 @@ function explode(p,col,me,N,wet){const far=last?Math.hypot(...p.map((v,i)=>v-las
  if(!ripple||ripple.t>.12||far<ripple.far)ripple={p:at,t:0,far};
  // the light is there at once, the sound comes at the speed of sound
  const g=1/(1+far/190),echo=clamp(.1+far/700,.1,.5);setTimeout(()=>bang('blast',g,echo),Math.min(700,far/1.125));
- const pw=Math.min(1.2,pow),near=clamp(1-(far-6)/(TUNE.shove-6),0,1)*pw,feel=clamp(1-far/TUNE.feel,0,1)**2*.5*pw;if(last&&!me){S.jolt=Math.max(S.jolt,.95*near,feel);S.kv=S.kv.map((v,i)=>v+(last.eye[i]-p[i])/(far||1)*(11*near+2.5*feel))}}
+ const pw=Math.min(1.2,pow),hit=clamp(1-(far-8)/(TUNE.shove-8),0,1)**1.4,near=hit*pw,feel=clamp(1-far/TUNE.feel,0,1)**2*.5*pw;if(last&&!me){if(hit>0&&(shield<=0||own))B.gust(last.eye.map((v,i)=>(v-p[i])/(far||1)),hit*(own?TUNE.self:1));S.jolt=Math.max(S.jolt,.95*near,feel);S.kv=S.kv.map((v,i)=>v+(last.eye[i]-p[i])/(far||1)*(11*near+2.5*feel))}}
 function burning(dt){let n=0;for(const c of chunks){c.t+=dt;if(c.t>=c.l)continue;c.v=c.v.map((v,i)=>v*Math.exp(-dt*.35)-(i===2?36*dt:0));c.p=c.p.map((v,i)=>v+c.v[i]*dt);for(c.e+=dt;c.e>.038;c.e-=.038){const k=c.t/c.l;puff(k<.45?0:1,c.p.map(v=>v+rnd(.3,-.3)),c.v.map(v=>v*.12),0,k<.45?rnd(.5,.3):rnd(1.3,.7),.75*(1.2-k),k<.45?1.5:2.6)}chunks[n++]=c}chunks.length=n;
  n=0;for(const q of puffs){q.t+=dt;if(q.t>=q.l)continue;if(q.t>0){const e=Math.exp(-dt*(q.k?1.9:3.4));q.v=q.v.map((v,i)=>v*e+(i===2?(q.k?5:15)*dt:0));q.p=q.p.map((v,i)=>v+q.v[i]*dt);q.g+=q.w*dt}puffs[n++]=q}puffs.length=n;
  for(const m of marks)m.t+=dt;if(ripple&&(ripple.t+=dt)>.5)ripple=null;
@@ -128,19 +130,19 @@ function bang(what,g,echo=.2){if(g<.04)return;const m=B.mix();if(!m)return;const
 
 // ---- each picture
 function tick(dt){if(dt<=0)return;const now=performance.now(),O=B.world;clock+=dt;if(!O)return;for(const r of riders.values())place(r,now,dt);if(!O.started())return;
- gap=Math.max(0,gap-dt);if(wait>0&&(wait-=dt)<=0){wait=0;left=TUNE.burst}const down=!riding();if(wasDown&&!down)shield=TUNE.shield;wasDown=down;if(!down)shield=Math.max(0,shield-dt);fly(dt);let n=0;for(const s of sparks){s.t+=dt;if(s.t>=s.l)continue;const k=Math.exp(-dt*2.2);s.v=s.v.map(v=>v*k);if(!s.ring&&!s.flash)s.v[2]-=34*dt;s.p=s.p.map((v,i)=>v+s.v[i]*dt);sparks[n++]=s}sparks.length=n;burning(dt);
- if(now-sentAt>=TUNE.send&&link){sentAt=now;const W=O.W,c=O.cam,r=v=>+v.toFixed(2),f=!B.active()?2:S.dead||S.down?3:B.fall?1:shield>0?4:0,e=[W.x,W.y,W.h+O.eye];link.send({n:name,k:colour,w:score,s:[Math.round(now),...e.map(r),r(W.vx),r(W.vy),r(W.vz),r(c.yaw),r(c.pitch),r(S.flip+S.roll+S.corner*.8+(B.fall?B.fall.roll:0)),f],c:shots,h:struck})}
+ gap=Math.max(0,gap-dt);if(wait>0&&(wait-=dt)<=0){wait=0;left=TUNE.burst}if(S.dead||S.down||B.fall&&B.fall.why!=='jump')hurt=true;shield=Math.max(0,shield-dt);if(hurt&&riding()){hurt=false;shield=TUNE.shield}fly(dt);let n=0;for(const s of sparks){s.t+=dt;if(s.t>=s.l)continue;const k=Math.exp(-dt*2.2);s.v=s.v.map(v=>v*k);if(!s.ring&&!s.flash)s.v[2]-=34*dt;s.p=s.p.map((v,i)=>v+s.v[i]*dt);sparks[n++]=s}sparks.length=n;burning(dt);
+ if(now-sentAt>=TUNE.send&&link){sentAt=now;const W=O.W,c=O.cam,r=v=>+v.toFixed(2),f=!B.active()?2:S.dead||S.down?3:B.fall?1:shield>0?4:0,e=[W.x,W.y,W.h+O.eye];link.send({n:name,k:colour,w:score,s:[Math.round(now),...e.map(r),r(W.vx+B.gale[0]),r(W.vy+B.gale[1]),r(W.vz+B.gale[2]),r(c.yaw),r(c.pitch),r(S.flip+S.roll+S.corner*.8+S.tw[2]*.9+(B.fall?B.fall.roll:0)),f],c:shots,h:struck})}
  $('dot').classList.toggle('wait',left<=0);$('dot').classList.toggle('back',wait>0);for(let i=0;i<3;i++)$('pips').children[i].classList.toggle('used',i>=left);$('charge').style.transform=`scaleX(${(1-wait/TUNE.wait).toFixed(3)})`;if(clock%1<dt)board()}
 
 // ---- the riders: the same broom, gloves and sleeves as yours, ridden by one of four people from rider.js
 function draw(gl,T,use,VP,eye,b,air,light){last={eye:eye.slice(),b};const started=B.world?.started();Riders.load(gl);const m=B.mesh(gl),glow=B.glow,w=innerWidth,h=innerHeight;
- for(const r of riders.values()){if(!r.p)continue;const far=Math.hypot(...r.p.map((v,i)=>v-eye[i])),[y,p,q]=r.a,c=Math.cos,s=Math.sin,F=[c(y)*c(p),s(y)*c(p),s(p)],R0=[s(y),-c(y),0],U0=[-c(y)*s(p),-s(y)*s(p),c(p)],R=R0.map((v,i)=>v*c(q)+U0[i]*s(q)),U=U0.map((v,i)=>v*c(q)-R0[i]*s(q)),rig=new Float32Array([...R,...F,...U]),sp=len(r.v),hot=clamp((sp-224)/26,0,1),up=r.f===0||r.f===4||r.f===2;
+ for(const r of riders.values()){if(!r.p)continue;const far=Math.hypot(...r.p.map((v,i)=>v-eye[i])),foot=r.f===2,y=r.a[0],p=foot?0:r.f===1?r.a[1]*.3:r.a[1],q=foot?0:r.a[2],c=Math.cos,s=Math.sin,F=[c(y)*c(p),s(y)*c(p),s(p)],R0=[s(y),-c(y),0],U0=[-c(y)*s(p),-s(y)*s(p),c(p)],R=R0.map((v,i)=>v*c(q)+U0[i]*s(q)),U=U0.map((v,i)=>v*c(q)-R0[i]*s(q)),rig=new Float32Array([...R,...F,...U]),sp=len(r.v),hot=clamp((sp-224)/26,0,1),up=r.f===0||r.f===4;
   if(!r.lost&&r.f!==3&&far>2.5){if(up){use(T.broom,air,light,{VP,eye,heat:hot,org:r.p,rig,bod:rig,lean:[0,0,0],push:[0,0,0],sway:[0,0,0,0]});gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,BROOMRIG.alone,gl.UNSIGNED_SHORT,0)}
-   Riders.draw(gl,T,use,[air,light,{VP,eye}],{who:COLOURS.indexOf(r.col),org:r.p,rig,col:r.col,fall:r.f===1,heat:hot,t:clock*(5+sp*.055),wind:Math.min(1.2,.2+sp/190),bend:[clamp(Math.sin(q)*.45,-.4,.4),clamp((sp-90)/160,0,.8),0]});
+   Riders.draw(gl,T,use,[air,light,{VP,eye}],{who:COLOURS.indexOf(r.col),org:r.p,rig,col:r.col,fall:r.f===1,heat:hot,t:clock*(5+sp*.055),wind:Math.min(1.2,.2+sp/190),bend:foot?[0,0,r.walk=(r.walk||0)+sp*Math.min(.05,clock-(r.seen||clock))/4.6*3.1416]:[clamp(Math.sin(q)*.45,-.4,.4),clamp((sp-90)/160,0,.8),0],foot:foot?.001+Math.min(1,sp/11):0});r.seen=clock;
    // a small light under the broom, so that you can find each other in the dark, and a tail of it
    const at=r.p.map((v,i)=>v-F[i]*2.9-U[i]*1.5);if(up){glow(at,.6+far*.0022,r.col.map(v=>v*3.2),.9);if(hot>0){const tip=r.p.map((v,i)=>v+F[i]*4.6-U[i]*1.2);glow(tip,3.4,[2.6,.8,.16],hot);glow(tip,1.1,[5,2.8,1.2],hot);for(let i=0;i<9;i++){const g=i*.698+clock*9,o=[R,U].reduce((a,v,j)=>a.map((x,k)=>x+v[k]*(j?s(g):c(g))*2.1),[0,0,0]);glow(tip.map((v,k)=>v-F[k]*(2+Math.random()*2)+o[k]*.6),.22,[3,.9,.15],hot*.7,F.map((v,k)=>-v*rnd(9,4)+o[k]))}}}
    if(r.f===4)glow(r.p.map((v,i)=>v-U[i]*.8),4.4,r.col,.28+.12*s(clock*7),[0,0,0],1)}
-  const tr=r.trail;for(let i=1;i<tr.length;i++){const k=1-(clock-tr[i].t)/1.5;if(k<=0)continue;const z=tr[i].hot,cc=r.col.map((v,j)=>(v*(1-z)+[1.8,.55,.08][j]*z)*(1+z));glow(tr[i-1].p.map((v,j)=>v-(j===2?1.4:0)),(.13+far*.0011)*(1+z*2.2)*(.4+.6*k),cc,.62*k*k,tr[i].p.map((v,j)=>v-tr[i-1].p[j]))}
+  const tr=r.trail;if(!foot)for(let i=1;i<tr.length;i++){const k=1-(clock-tr[i].t)/1.5;if(k<=0)continue;const z=tr[i].hot,cc=r.col.map((v,j)=>(v*(1-z)+[1.8,.55,.08][j]*z)*(1+z));glow(tr[i-1].p.map((v,j)=>v-(j===2?1.4:0)),(.13+far*.0011)*(1+z*2.2)*(.4+.6*k),cc,.62*k*k,tr[i].p.map((v,j)=>v-tr[i-1].p[j]))}
   mark(r,VP,far,w,h,started)}
  for(const q of bolts){const l=len(q.v),d=q.v.map(v=>v/l),f=Math.hypot(...q.p.map((v,i)=>v-eye[i])),z=.85+f*.003;glow(q.p,z,[6,3.4,1.5],1);glow(q.p,z*3.2,q.col.map((v,i)=>v*1.1+[.7,.25,.04][i]),.6);glow(q.p,z*.6,[3.4,1.2,.25],.9,d.map(v=>-v*Math.min(60,l*q.t)));for(let i=0;i<4;i++)sparkle(q.p,d)}
  for(const q of sparks){const k=1-q.t/q.l;if(q.beam)glow(q.p,q.s*(.35+.65*k),q.c,k*k,q.beam);else if(q.ring)glow(q.p,q.s*(1-k*k),q.c,k,[0,0,0],1);else if(q.flash)glow(q.p,q.s*(.45+.55*(1-k)),q.c,k*k);else glow(q.p,q.s,q.c,k,q.v.map(v=>-v*.03))}}
